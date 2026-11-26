@@ -14,6 +14,8 @@ Run `supabase/008_school_profile_editing.sql` for shared registrant home address
 
 Run `supabase/009_senior_high_recognition.sql` to rename the SHS service to Senior High Recognition Application and replace its checklist with eight title-case requirements. Existing applications and uploads are retained; uploads linked to removed requirements become unassigned.
 
+Then run `supabase/011_senior_high_part_1_and_2.sql` to add “Part 1 and 2” as the first required document for Senior High Recognition Application, bringing the checklist to nine items. Existing document IDs and uploads are preserved. This migration can be safely rerun.
+
 Required environment variables:
 
 ```env

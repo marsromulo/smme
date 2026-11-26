@@ -86,6 +86,10 @@ async function readJson<T>(response: Response): Promise<T> {
 
 export function ServiceApplicationUploader({
   assignmentValues,
+  deletedFileIds = [],
+  deletingFileIds = {},
+  deletionErrors = {},
+  onDeleteFile,
   applicationId,
   beforeUpload,
   buttonLabel = "Submit Document",
@@ -103,6 +107,10 @@ export function ServiceApplicationUploader({
   uploadHint = "Select all documents for this service in one upload section.",
 }: {
   assignmentValues?: Record<string, string | null>;
+  deletedFileIds?: string[];
+  deletingFileIds?: Record<string, boolean>;
+  deletionErrors?: Record<string, string>;
+  onDeleteFile?: (file: UploadedApplicationFileAssignment) => Promise<void>;
   applicationId?: string;
   beforeUpload?: () => Promise<string>;
   buttonLabel?: string;
@@ -138,8 +146,9 @@ export function ServiceApplicationUploader({
   const [transferAnimation, setTransferAnimation] = useState<TransferAnimation | null>(null);
 
   const totalSize = useMemo(() => files.reduce((sum, file) => sum + file.size, 0), [files]);
+  const visibleUploadedFiles = uploadedFiles.filter((file) => !deletedFileIds.includes(file.id));
   const shouldShowAssignmentStep =
-    requiredDocuments.length > 0 && !serviceRequiredDocumentId && uploadedFiles.length > 0;
+    requiredDocuments.length > 0 && !serviceRequiredDocumentId && visibleUploadedFiles.length > 0;
 
   function handleFiles(nextFiles: FileList | null) {
     setError(null);
@@ -348,7 +357,7 @@ export function ServiceApplicationUploader({
   async function saveAssignment(file: UploadedFileSummary, sourceElement: HTMLElement) {
     const nextRequiredDocumentId = getAssignmentValue(file);
 
-    if (!nextRequiredDocumentId || savingAssignmentIds[file.id]) {
+    if (!nextRequiredDocumentId || savingAssignmentIds[file.id] || deletingFileIds[file.id]) {
       return;
     }
 
@@ -497,7 +506,7 @@ export function ServiceApplicationUploader({
         </p>
       ) : null}
 
-      {uploadedFiles.length > 0 ? (
+      {visibleUploadedFiles.length > 0 ? (
         <div className="platform-selected-files platform-uploaded-files-summary" aria-live="polite">
           <button
             className="platform-uploaded-files-summary-toggle"
@@ -506,27 +515,42 @@ export function ServiceApplicationUploader({
           >
             <span>
               <strong>
-                Uploaded document{uploadedFiles.length === 1 ? "" : "s"}
+                Uploaded document{visibleUploadedFiles.length === 1 ? "" : "s"}
               </strong>
               <small>
-                {uploadedFiles.length} file{uploadedFiles.length === 1 ? "" : "s"}
+                {visibleUploadedFiles.length} file{visibleUploadedFiles.length === 1 ? "" : "s"}
               </small>
             </span>
             <ChevronDown aria-hidden="true" className={isUploadedSummaryOpen ? "open" : undefined} size={17} />
           </button>
           {isUploadedSummaryOpen ? (
             <ul>
-              {uploadedFiles.map((file, index) => {
+              {visibleUploadedFiles.map((file, index) => {
                 const assignmentValue = getAssignmentValue(file);
 
                 return (
                   <li
-                    className={shouldShowAssignmentStep ? "with-assignment" : undefined}
+                    className={`${shouldShowAssignmentStep ? "with-assignment" : ""} ${onDeleteFile ? "with-delete" : ""}`}
                     key={`${file.id}-${file.name}-${file.size}-${index}`}
                   >
                     <CheckCircle2 aria-hidden="true" size={16} />
                     <span>{file.name}</span>
                     <small>{formatFileSize(file.size)}</small>
+                    {onDeleteFile ? (
+                      <button
+                        aria-label={`Delete ${file.name}`}
+                        className="platform-file-delete"
+                        disabled={savingAssignmentIds[file.id] || deletingFileIds[file.id]}
+                        onClick={() => void onDeleteFile(file)}
+                        title="Delete file"
+                        type="button"
+                      >
+                        <Trash2 aria-hidden="true" size={15} />
+                      </button>
+                    ) : null}
+                    {deletionErrors[file.id] ? (
+                      <small role="alert" className="platform-assignment-message error">{deletionErrors[file.id]}</small>
+                    ) : null}
                     {shouldShowAssignmentStep ? (
                       <div className="platform-uploaded-file-assignment">
                         <label>
@@ -552,7 +576,7 @@ export function ServiceApplicationUploader({
                         </label>
                         <button
                           className="platform-btn primary"
-                          disabled={!assignmentValue || savingAssignmentIds[file.id]}
+                          disabled={!assignmentValue || savingAssignmentIds[file.id] || deletingFileIds[file.id]}
                           onClick={(event) => void saveAssignment(file, event.currentTarget)}
                           type="button"
                         >

@@ -2036,6 +2036,42 @@ img {
   grid-template-columns: 18px minmax(0, 1fr) auto;
 }
 
+.platform-uploaded-files-summary li.with-delete {
+  grid-template-columns: 18px minmax(0, 1fr) auto auto;
+}
+
+.platform-file-delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  background: #fff;
+  color: #b91c1c;
+  cursor: pointer;
+}
+
+.platform-file-delete:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
+.platform-file-delete:focus-visible {
+  outline: 2px solid #b91c1c;
+  outline-offset: 2px;
+}
+
+.platform-file-delete:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.platform-uploaded-files-summary li .platform-file-delete svg {
+  color: currentColor;
+}
+
 .platform-uploaded-files-summary li svg {
   color: #087443;
 }
@@ -2231,7 +2267,7 @@ img {
 
 .platform-required-assigned-file > div:first-child {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
+  grid-template-columns: 18px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { type CSSProperties, type FormEvent, useState } from "react";
-import { Check, CheckCircle2, FileText, FileUp, ListChecks } from "lucide-react";
+import { Check, CheckCircle2, FileText, FileUp, ListChecks, Trash2 } from "lucide-react";
 import {
   ServiceApplicationUploader,
   type UploadedApplicationFileAssignment,
@@ -21,8 +21,6 @@ type TransferAnimation = {
   toX: number;
   toY: number;
 };
-
-const deleteFileSelectValue = "__delete_file__";
 
 function formatFileSize(size: number) {
   if (size >= 1024 * 1024) {
@@ -112,6 +110,7 @@ export function SchoolServiceApplicationIntake({
   const [savingAssignmentIds, setSavingAssignmentIds] = useState<Record<string, boolean>>({});
   const [assignmentMessages, setAssignmentMessages] = useState<Record<string, string>>({});
   const [assignmentErrors, setAssignmentErrors] = useState<Record<string, string>>({});
+  const [deletedFileIds, setDeletedFileIds] = useState<string[]>([]);
   const [transferAnimation, setTransferAnimation] = useState<TransferAnimation | null>(null);
 
   function handleUploadedFilesReady(files: UploadedApplicationFileAssignment[]) {
@@ -177,6 +176,32 @@ export function SchoolServiceApplicationIntake({
     window.setTimeout(() => setTransferAnimation(null), 820);
   }
 
+  async function deleteFile(file: UploadedApplicationFileAssignment) {
+    if (savingAssignmentIds[file.id] || !window.confirm(`Delete “${file.name}”? You can upload a replacement afterward.`)) return;
+
+    setSavingAssignmentIds((current) => ({ ...current, [file.id]: true }));
+    setAssignmentErrors((current) => ({ ...current, [file.id]: "" }));
+    setAssignmentMessages((current) => ({ ...current, [file.id]: "" }));
+    try {
+      const response = await fetch(`/api/platform/application-files/${file.id}/assign`, { method: "DELETE" });
+      await readJson<{ ok: boolean }>(response);
+      setUploadedFiles((current) => current.filter((item) => item.id !== file.id));
+      setDeletedFileIds((current) => [...current, file.id]);
+      setAssignmentValues((current) => {
+        const next = { ...current };
+        delete next[file.id];
+        return next;
+      });
+    } catch (error) {
+      setAssignmentErrors((current) => ({
+        ...current,
+        [file.id]: error instanceof Error ? error.message : "Unable to delete document.",
+      }));
+    } finally {
+      setSavingAssignmentIds((current) => ({ ...current, [file.id]: false }));
+    }
+  }
+
   async function saveAssignment(file: UploadedApplicationFileAssignment, sourceElement: HTMLElement) {
     const nextRequiredDocumentId = assignmentValues[file.id] ?? file.serviceRequiredDocumentId ?? "";
 
@@ -189,21 +214,6 @@ export function SchoolServiceApplicationIntake({
     setAssignmentMessages((current) => ({ ...current, [file.id]: "" }));
 
     try {
-      if (nextRequiredDocumentId === deleteFileSelectValue) {
-        const response = await fetch(`/api/platform/application-files/${file.id}/assign`, {
-          method: "DELETE",
-        });
-
-        await readJson<{ error?: string; ok: boolean }>(response);
-        setUploadedFiles((currentFiles) => currentFiles.filter((currentFile) => currentFile.id !== file.id));
-        setAssignmentValues((current) => {
-          const nextValues = { ...current };
-          delete nextValues[file.id];
-          return nextValues;
-        });
-        return;
-      }
-
       const response = await fetch(`/api/platform/application-files/${file.id}/assign`, {
         body: JSON.stringify({ serviceRequiredDocumentId: nextRequiredDocumentId }),
         headers: { "Content-Type": "application/json" },
@@ -330,6 +340,16 @@ export function SchoolServiceApplicationIntake({
                                   <strong>{file.name}</strong>
                                   <small>{formatFileSize(file.size)}</small>
                                 </span>
+                                <button
+                                  aria-label={`Delete ${file.name}`}
+                                  className="platform-file-delete"
+                                  disabled={savingAssignmentIds[file.id]}
+                                  onClick={() => void deleteFile(file)}
+                                  title="Delete file"
+                                  type="button"
+                                >
+                                  <Trash2 aria-hidden="true" size={15} />
+                                </button>
                               </div>
                               <div className="platform-uploaded-file-assignment">
                                 <label>
@@ -351,13 +371,10 @@ export function SchoolServiceApplicationIntake({
                                         {option.name}
                                       </option>
                                     ))}
-                                    <option value={deleteFileSelectValue}>DELETE FILE</option>
                                   </select>
                                 </label>
                                 <button
-                                  className={`platform-btn ${
-                                    assignmentValue === deleteFileSelectValue ? "danger" : "primary"
-                                  }`}
+                                  className="platform-btn primary"
                                   disabled={!assignmentValue || savingAssignmentIds[file.id]}
                                   onClick={(event) => void saveAssignment(file, event.currentTarget)}
                                   type="button"
@@ -371,7 +388,7 @@ export function SchoolServiceApplicationIntake({
                                   </small>
                                 ) : null}
                                 {assignmentErrors[file.id] ? (
-                                  <small className="platform-assignment-message error">
+                                  <small role="alert" className="platform-assignment-message error">
                                     {assignmentErrors[file.id]}
                                   </small>
                                 ) : null}
@@ -404,6 +421,10 @@ export function SchoolServiceApplicationIntake({
           acceptedMimeTypes={isCalendar ? ["application/pdf", "image/jpeg", "image/png"] : undefined}
           serviceRequiredDocumentId={isCalendar ? calendarDocument?.id : undefined}
           assignmentValues={assignmentValues}
+          deletedFileIds={deletedFileIds}
+          deletingFileIds={savingAssignmentIds}
+          deletionErrors={assignmentErrors}
+          onDeleteFile={deleteFile}
           onAssignmentSaved={handleAssignmentSaved}
           onUploadedFilesReady={handleUploadedFilesReady}
           requiredDocuments={documents}

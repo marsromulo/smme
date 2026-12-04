@@ -280,13 +280,14 @@ export function SchoolSubmissionDocumentPanel({
             </a>
             <button
               aria-label={`Delete ${file.originalName}`}
-              className="platform-file-delete"
+              className="platform-file-delete platform-submission-file-delete"
               disabled={isLocked || deletingIds[file.id]}
               onClick={() => void deleteFile(file)}
               title={isLocked ? "This application is locked for review." : deletingIds[file.id] ? "Deleting…" : "Delete document"}
               type="button"
             >
               <Trash2 aria-hidden="true" size={14} />
+              <span>{deletingIds[file.id] ? "Deleting…" : "Delete"}</span>
             </button>
           </div>
         </div>

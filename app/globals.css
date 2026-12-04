@@ -2068,6 +2068,27 @@ img {
   cursor: wait;
 }
 
+.platform-submission-file-delete {
+  width: auto;
+  flex-shrink: 0;
+  gap: 5px;
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .platform-uploaded-review-header:has(.platform-submission-file-delete) {
+    grid-template-columns: minmax(0, 1fr);
+    padding-right: 0;
+  }
+
+  .platform-uploaded-review-header:has(.platform-submission-file-delete) .platform-uploaded-review-quick-actions {
+    justify-content: flex-end;
+    padding: 0 10px 10px;
+  }
+}
+
 .platform-uploaded-files-summary li .platform-file-delete svg {
   color: currentColor;
 }

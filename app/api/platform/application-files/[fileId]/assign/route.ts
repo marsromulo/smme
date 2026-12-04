@@ -277,13 +277,6 @@ export async function DELETE(
       return Response.json({ error: "Only uploaded files can be deleted." }, { status: 400 });
     }
 
-    if (normalizeReviewStatus(file.review_status) !== "pending") {
-      return Response.json(
-        { error: "Only documents still waiting for admin review can be deleted." },
-        { status: 400 },
-      );
-    }
-
     const { data: application, error: applicationError } = await supabase
       .from("service_applications")
       .select("id, school_user_id, service_id, status")

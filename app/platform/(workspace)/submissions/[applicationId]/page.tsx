@@ -81,7 +81,7 @@ export default async function PlatformSubmissionDetailPage({
             </div>
           </div>
 
-          {uploadedFiles.length === 0 ? (
+          {uploadedFiles.length === 0 && isAdmin ? (
             <p className="platform-empty-state">No uploaded files are available for this submission.</p>
           ) : isAdmin ? (
             <SubmissionFileReviewPanel
@@ -112,6 +112,7 @@ export default async function PlatformSubmissionDetailPage({
           ) : (
             <SchoolSubmissionDocumentPanel
               applicationId={submission.id}
+              applicationStatus={submission.status}
               files={uploadedFiles.map((file) => ({
                 createdAt: file.created_at,
                 id: file.id,

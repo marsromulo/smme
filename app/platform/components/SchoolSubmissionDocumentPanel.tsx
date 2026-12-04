@@ -1,7 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ChevronDown, Download, Eye, FileText, FileUp } from "lucide-react";
+import { ChevronDown, Download, Eye, FileText, FileUp, Trash2 } from "lucide-react";
 import { ServiceApplicationUploader } from "@/app/platform/components/ServiceApplicationUploader";
 import { type SubmissionFileHistoryEntry } from "@/app/platform/components/SubmissionFileHistoryPopover";
 
@@ -191,11 +192,13 @@ function SchoolSubmissionNotesPopover({
 
 export function SchoolSubmissionDocumentPanel({
   applicationId,
-  files,
+  files: submittedFiles,
   requiredDocuments,
   serviceId,
+  applicationStatus,
 }: {
   applicationId: string;
+  applicationStatus: string;
   files: SchoolSubmissionFile[];
   requiredDocuments: RequiredDocument[];
   serviceId: string;
@@ -203,6 +206,31 @@ export function SchoolSubmissionDocumentPanel({
   const [expandedFileId, setExpandedFileId] = useState<string | null>(null);
   const [expandedRequirementId, setExpandedRequirementId] = useState<string | null>(null);
   const [resubmitUploadFileId, setResubmitUploadFileId] = useState<string | null>(null);
+
+  const router = useRouter();
+  const [deletedFileIds, setDeletedFileIds] = useState<string[]>([]);
+  const [deletingIds, setDeletingIds] = useState<Record<string, boolean>>({});
+  const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({});
+  const files = submittedFiles.filter((file) => !deletedFileIds.includes(file.id));
+  const isLocked = ["for_endorsement", "for_final_approval", "approved", "rejected"].includes(applicationStatus);
+
+  async function deleteFile(file: SchoolSubmissionFile) {
+    if (isLocked || deletingIds[file.id] || !window.confirm(`Delete “${file.originalName}”? You can upload a replacement afterward.`)) return;
+    setDeletingIds((current) => ({ ...current, [file.id]: true }));
+    setDeleteErrors((current) => ({ ...current, [file.id]: "" }));
+    try {
+      const response = await fetch(`/api/platform/application-files/${file.id}/assign`, { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error ?? "Unable to delete document.");
+      setDeletedFileIds((current) => [...current, file.id]);
+      setResubmitUploadFileId((current) => current === file.id ? null : current);
+      router.refresh();
+    } catch (error) {
+      setDeleteErrors((current) => ({ ...current, [file.id]: error instanceof Error ? error.message : "Unable to delete document. Please try again." }));
+    } finally {
+      setDeletingIds((current) => ({ ...current, [file.id]: false }));
+    }
+  }
 
   function renderFileCard(file: SchoolSubmissionFile) {
     const isExpanded = expandedFileId === file.id;
@@ -250,9 +278,20 @@ export function SchoolSubmissionDocumentPanel({
             >
               <Download aria-hidden="true" size={14} />
             </a>
+            <button
+              aria-label={`Delete ${file.originalName}`}
+              className="platform-file-delete"
+              disabled={isLocked || deletingIds[file.id]}
+              onClick={() => void deleteFile(file)}
+              title={isLocked ? "This application is locked for review." : deletingIds[file.id] ? "Deleting…" : "Delete document"}
+              type="button"
+            >
+              <Trash2 aria-hidden="true" size={14} />
+            </button>
           </div>
         </div>
 
+        {deleteErrors[file.id] ? <p role="alert">{deleteErrors[file.id]}</p> : null}
         {isExpanded ? (
           <div className="platform-uploaded-review-body">
             <small className="platform-uploaded-review-meta">
@@ -374,6 +413,17 @@ export function SchoolSubmissionDocumentPanel({
                   ) : (
                     assignedFiles.map((file) => renderFileCard(file))
                   )}
+                  {!isLocked && assignedFiles.length === 0 ? (
+                    <ServiceApplicationUploader
+                      applicationId={applicationId}
+                      compact
+                      refreshOnComplete
+                      serviceId={serviceId}
+                      serviceRequiredDocumentId={document.id}
+                      uploadHint={`Upload a PDF or image for ${document.name}.`}
+                      successMessage="Replacement document uploaded successfully for review."
+                    />
+                  ) : null}
                 </div>
               ) : null}
             </article>
